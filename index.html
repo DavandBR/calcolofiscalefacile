@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CalcoloFiscaleFacile – Simulatore Regime Forfettario & Stipendio Netto RAL</title>
+    <meta name="description" content="Calcola gratis e in tempo reale tasse e netto del Regime Forfettario (Partita IVA) e lo stipendio netto dalla RAL. Strumento gratuito, aggiornato e senza registrazione.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+                    colors: {
+                        navy: { 700: '#334155', 800: '#1e293b', 900: '#0f172a' },
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 24px -6px rgba(15, 23, 42, 0.08)',
+                        'card': '0 10px 30px -12px rgba(15, 23, 42, 0.12)'
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+        input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 9999px; background: #e2e8f0; }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none; height: 22px; width: 22px; border-radius: 50%;
+            background: #4f46e5; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(79,70,229,.45);
+            margin-top: -7px; transition: transform .15s ease, box-shadow .15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); box-shadow: 0 4px 14px rgba(79,70,229,.55); }
+        input[type="range"]::-moz-range-track { height: 8px; border-radius: 9999px; background: #e2e8f0; }
+        input[type="range"]::-moz-range-thumb {
+            height: 22px; width: 22px; border-radius: 50%; background: #4f46e5;
+            border: 3px solid #fff; box-shadow: 0 2px 8px rgba(79,70,229,.45);
+        }
+        .faq-answer { overflow: hidden; transition: max-height .3s ease, opacity .25s ease; max-height: 0; opacity: 0; }
+        .faq-answer.open { max-height: 400px; opacity: 1; }
+        .chart-center-text {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; pointer-events: none; text-align: center;
+        }
+        @keyframes fadeInUp { from { opacity:0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+        .animate-fade { animation: fadeInUp .35s ease both; }
+        .tab-active { background:#fff; color:#4338ca; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+        .tab-inactive { color:#475569; }
+        .tab-inactive:hover { color:#0f172a; }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 via-white to-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- HEADER -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-indigo-500/25 shrink-0">
+                        CF
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-black text-navy-900 tracking-tight leading-none">
+                            CalcoloFiscale<span class="text-brand-600">Facile</span>
+                        </h1>
+                        <p class="text-xs sm:text-[13px] text-slate-500 mt-0.5 font-medium">
+                            Simulatore Regime Forfettario &amp; Stipendio Netto RAL
+                        </p>
+                    </div>
+                </div>
+                <nav class="bg-slate-100/80 p-1 rounded-2xl inline-flex w-full md:w-auto border border-slate-200/60" role="tablist" aria-label="Tipo di calcolatore">
+                    <button id="tab-btn-forfettario" role="tab" aria-selected="true"
+                        class="tab-btn flex-1 md:flex-none px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 tab-active">
+                        Regime Forfettario (P.IVA)
+                    </button>
+                    <button id="tab-btn-ral" role="tab" aria-selected="false"
+                        class="tab-btn flex-1 md:flex-none px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 tab-inactive">
+                        Stipendio Netto (RAL)
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- COLONNA INPUT -->
+            <section class="lg:col-span-5 bg-white rounded-3xl border border-slate-200/80 shadow-soft p-5 sm:p-6">
+                <!-- FORFETTARIO -->
+                <div id="panel-forfettario" class="space-y-6">
+                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-navy-900">Parametri Partita IVA Forfettaria</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Modifica i valori: il netto si aggiorna in tempo reale.</p>
+                        </div>
+                        <button type="button" id="reset-forf" class="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors shrink-0 mt-1">Reset</button>
+                    </div>
+
+                    <!-- Fatturato -->
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="forf-fatturato-num" class="text-sm font-semibold text-slate-700">Fatturato Annuo Lordo</label>
+                            <div class="relative w-36">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">€</span>
+                                <input type="number" id="forf-fatturato-num" value="35000" min="0" step="500"
+                                    class="w-full pl-7 pr-3 py-1.5 text-right font-bold text-navy-900 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                        </div>
+                        <input type="range" id="forf-fatturato-range" min="5000" max="105000" step="500" value="35000" class="w-full">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-medium">
+                            <span>5k</span><span>50k</span><span>85k</span><span>105k</span>
+                        </div>
+
+                        <div id="alert-85k" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed flex gap-2.5 items-start animate-fade">
+                            <svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            <div><strong>Soglia 85.000 €:</strong> resti nel forfettario per l'anno in corso, ma passerai al regime ordinario dall'anno successivo.</div>
+                        </div>
+                        <div id="alert-100k" class="hidden mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed flex gap-2.5 items-start animate-fade">
+                            <svg class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <div><strong>Oltre 100.000 €:</strong> uscita <strong>immediata</strong> dal forfettario nell'anno in corso con IVA dalle operazioni che superano la soglia.</div>
+                        </div>
+                    </div>
+
+                    <!-- ATECO -->
+                    <div>
+                        <label for="forf-ateco" class="block text-sm font-semibold text-slate-700 mb-1.5">Categoria / Codice ATECO (Coefficiente)</label>
+                        <select id="forf-ateco" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="78" selected>Professionisti, Consulenti, IT, Marketing (78%)</option>
+                            <option value="67">Altre attività / Servizi vari (67%)</option>
+                            <option value="62">Intermediari del commercio (62%)</option>
+                            <option value="40">Commercio ingrosso/dettaglio (40%)</option>
+                            <option value="40">Alloggio e Ristorazione (40%)</option>
+                            <option value="86">Costruzioni e Immobiliare (86%)</option>
+                            <option value="custom">Personalizzato (inserisci %)</option>
+                        </select>
+                        <div id="forf-ateco-custom-wrap" class="hidden mt-3 flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <label for="forf-ateco-custom" class="text-xs font-semibold text-slate-600">Coefficiente personalizzato (%)</label>
+                            <input type="number" id="forf-ateco-custom" value="78" min="1" max="100" step="1"
+                                class="w-24 px-2.5 py-1.5 text-right text-sm font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <!-- Aliquota -->
+                    <div>
+                        <span class="block text-sm font-semibold text-slate-700 mb-2">Aliquota Imposta Sostitutiva</span>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button type="button" data-aliquota="5" class="aliquota-btn px-3 py-2.5 rounded-xl border text-left transition-all border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600">
+                                <div class="text-sm font-bold">5% Start-up</div>
+                                <div class="text-[11px] opacity-75">Primi 5 anni</div>
+                            </button>
+                            <button type="button" data-aliquota="15" class="aliquota-btn px-3 py-2.5 rounded-xl border text-left transition-all border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+                                <div class="text-sm font-bold">15% Ordinaria</div>
+                                <div class="text-[11px] opacity-75">Dal 6° anno</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- INPS -->
+                    <div>
+                        <label for="forf-inps" class="block text-sm font-semibold text-slate-700 mb-1.5">Gestione Previdenziale (INPS / Cassa)</label>
+                        <select id="forf-inps" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="separata" selected>Gestione Separata INPS (26,07%)</option>
+                            <option value="artigiani">Artigiani (minimale ~4.427 €, poi 24%)</option>
+                            <option value="commercianti">Commercianti (minimale ~4.515 €, poi 24,48%)</option>
+                            <option value="custom">Altra Cassa / Personalizzata (%)</option>
+                        </select>
+                        <div id="forf-riduzione-wrap" class="hidden mt-3 p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                            <label class="flex items-start gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="forf-riduzione-35" class="mt-0.5 w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                                <span class="text-xs text-slate-700 leading-snug">
+                                    <strong class="font-semibold text-navy-900">Riduzione 35% forfettari</strong><br>
+                                    Riduce i contributi fissi e variabili del 35% (su richiesta all'INPS).
+                                </span>
+                            </label>
+                        </div>
+                        <div id="forf-inps-custom-wrap" class="hidden mt-3 flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <label for="forf-inps-custom" class="text-xs font-semibold text-slate-600">Aliquota contributiva (%)</label>
+                            <input type="number" id="forf-inps-custom" value="15" min="0" max="50" step="0.1"
+                                class="w-24 px-2.5 py-1.5 text-right text-sm font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2 leading-relaxed">
+                            Stima indicativa a regime: i forfettari sono generalmente esenti da IRAP. Al primo anno possono sommarsi saldo e acconti per l'anno successivo.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- RAL -->
+                <div id="panel-ral" class="hidden space-y-6">
+                    <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-navy-900">Parametri Stipendio Dipendente</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Stima il netto in busta paga con IRPEF a 3 scaglioni.</p>
+                        </div>
+                        <button type="button" id="reset-ral" class="text-[11px] font-semibold text-slate-400 hover:text-indigo-600 transition-colors shrink-0 mt-1">Reset</button>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="ral-num" class="text-sm font-semibold text-slate-700">RAL Annua Lorda</label>
+                            <div class="relative w-36">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">€</span>
+                                <input type="number" id="ral-num" value="30000" min="0" step="500"
+                                    class="w-full pl-7 pr-3 py-1.5 text-right font-bold text-navy-900 bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                            </div>
+                        </div>
+                        <input type="range" id="ral-range" min="12000" max="100000" step="500" value="30000" class="w-full">
+                        <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-medium">
+                            <span>12k</span><span>40k</span><span>70k</span><span>100k</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-sm font-semibold text-slate-700 mb-2">Numero di Mensilità</span>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button type="button" data-mens="13" class="mens-btn px-3 py-2.5 rounded-xl border text-center transition-all border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600">
+                                <div class="text-sm font-bold">13 Mensilità</div>
+                                <div class="text-[11px] opacity-75">Tredicesima</div>
+                            </button>
+                            <button type="button" data-mens="14" class="mens-btn px-3 py-2.5 rounded-xl border text-center transition-all border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+                                <div class="text-sm font-bold">14 Mensilità</div>
+                                <div class="text-[11px] opacity-75">13ª + 14ª</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="block text-sm font-semibold text-slate-700 mb-2">Addizionali Regionali + Comunali (stima)</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" data-add="1.5" class="add-btn px-2 py-2.5 rounded-xl border text-center transition-all border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+                                <div class="text-xs font-bold">Bassa</div><div class="text-[11px] opacity-75">1,5%</div>
+                            </button>
+                            <button type="button" data-add="2.2" class="add-btn px-2 py-2.5 rounded-xl border text-center transition-all border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600">
+                                <div class="text-xs font-bold">Media</div><div class="text-[11px] opacity-75">2,2%</div>
+                            </button>
+                            <button type="button" data-add="3.0" class="add-btn px-2 py-2.5 rounded-xl border text-center transition-all border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+                                <div class="text-xs font-bold">Alta</div><div class="text-[11px] opacity-75">3,0%</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                        <strong>Nota:</strong> include contributi INPS dipendente (9,19%), IRPEF a 3 scaglioni (23% / 35% / 43%), detrazioni standard lavoro dipendente e addizionali stimate. Non include detrazioni per figli a carico o bonus specifici.
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLONNA RISULTATI -->
+            <section class="lg:col-span-7 space-y-6">
+                <!-- KPI -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-gradient-to-br from-emerald-600 to-teal-600 text-white rounded-3xl p-5 shadow-card relative overflow-hidden">
+                        <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10"></div>
+                        <div class="flex items-center justify-between relative">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100" id="kpi-mensile-label">Netto Mensile</span>
+                            <span class="bg-white/20 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">In tasca</span>
+                        </div>
+                        <div id="kpi-netto-mensile" class="text-3xl sm:text-4xl font-black mt-2 tracking-tight relative">0 €</div>
+                        <p class="text-[11px] text-emerald-100 mt-1.5 relative">Media netta disponibile ogni mese</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-soft">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Netto Annuo</span>
+                            <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        </div>
+                        <div id="kpi-netto-annuo" class="text-2xl sm:text-3xl font-black text-navy-900 mt-2 tracking-tight">0 €</div>
+                        <p class="text-[11px] text-slate-500 mt-1.5">Totale netto annuo stimato</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-soft">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tasse &amp; Contributi</span>
+                            <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.995h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"></path></svg>
+                        </div>
+                        <div id="kpi-tasse-totali" class="text-2xl sm:text-3xl font-black text-slate-800 mt-2 tracking-tight">0 €</div>
+                        <p class="text-[11px] text-slate-500 mt-1.5">Somma di INPS e imposte annue</p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-soft">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pressione Fiscale</span>
+                            <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                        </div>
+                        <div id="kpi-pressione" class="text-2xl sm:text-3xl font-black text-indigo-600 mt-2 tracking-tight">0,0%</div>
+                        <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+                            <div id="pressione-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full transition-all duration-500" style="width:0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GRAFICO + DETTAGLIO -->
+                <div class="bg-white rounded-3xl border border-slate-200/80 shadow-soft p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-navy-900">Ripartizione e Dettaglio Voci</h3>
+                            <p class="text-xs text-slate-500">Visualizzazione percentuale e calcolo passo-passo</p>
+                        </div>
+                        <button type="button" id="btn-copia" class="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            <span id="btn-copia-text">Copia Riepilogo</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                        <div class="md:col-span-5 flex flex-col items-center">
+                            <div class="relative w-48 h-48 sm:w-52 sm:h-52">
+                                <canvas id="taxChart"></canvas>
+                                <div class="chart-center-text">
+                                    <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Netto</span>
+                                    <span id="chart-center-value" class="text-lg font-black text-emerald-600">0 €</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap justify-center gap-3 mt-4 text-[11px] font-medium text-slate-600">
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span>Netto (<span id="leg-netto">0%</span>)</span></div>
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span><span>INPS (<span id="leg-inps">0%</span>)</span></div>
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span>Imposte (<span id="leg-imposte">0%</span>)</span></div>
+                            </div>
+                        </div>
+                        <div class="md:col-span-7 overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <tbody id="breakdown-body" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUPPORTO PAYPAL -->
+                <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 rounded-3xl p-5 sm:p-6 text-white shadow-card flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="text-center sm:text-left">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Ti è stato utile questo strumento?</span>
+                        <h4 class="font-bold text-base text-white mt-1">Offrimi un caffè per supportare gli aggiornamenti ☕</h4>
+                        <p class="text-xs text-slate-300 mt-1 max-w-md leading-relaxed">
+                            CalcoloFiscaleFacile è gratuito e senza registrazione. Un piccolo contributo aiuta a mantenerlo online e aggiornato con le nuove norme.
+                        </p>
+                    </div>
+                    <a href="https://www.paypal.com/paypalme/andreatepore" target="_blank" rel="noopener noreferrer"
+                       class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0070ba] hover:bg-[#005ea6] text-white font-bold text-sm shadow-lg shadow-sky-900/30 transition-all hover:scale-[1.02]">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944 3.72a.771.771 0 0 1 .761-.651h6.834c2.259 0 3.922.495 4.943 1.471.93.889 1.24 2.138.922 3.71-.426 2.104-1.608 3.635-3.418 4.426-1.08.472-2.36.71-3.805.71H8.953a.771.771 0 0 0-.761.651l-.84 5.318a.641.641 0 0 1-.276.432z"/>
+                        </svg>
+                        <span>Offrimi un caffè</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+
+        <!-- FAQ -->
+        <section class="mt-12 bg-white rounded-3xl border border-slate-200/80 shadow-soft p-6 sm:p-8">
+            <div class="max-w-3xl">
+                <h2 class="text-xl font-black text-navy-900">Domande Frequenti (FAQ)</h2>
+                <p class="text-sm text-slate-500 mt-1">Chiarimenti rapidi sul calcolo delle tasse nel Regime Forfettario e dello stipendio netto da RAL.</p>
+            </div>
+            <div class="mt-6 divide-y divide-slate-200" id="faq-container">
+                <div class="py-4">
+                    <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 py-1 focus:outline-none">
+                        <span class="font-semibold text-sm sm:text-base text-navy-900">Come funziona il coefficiente di redditività nel Regime Forfettario?</span>
+                        <svg class="faq-icon w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <div class="faq-answer mt-2.5 text-sm text-slate-600 leading-relaxed pr-6">
+                        Nel Regime Forfettario non si scaricano le spese reali: lo Stato applica una percentuale forfettaria (il <strong>coefficiente di redditività</strong>) legata al codice ATECO. Ad esempio, per i professionisti al 78%, tasse e contributi INPS si calcolano solo sul 78% del fatturato incassato, mentre il restante 22% è considerato spesa forfettaria esentasse.
+                    </div>
+                </div>
+                <div class="py-4">
+                    <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 py-1 focus:outline-none">
+                        <span class="font-semibold text-sm sm:text-base text-navy-900">Chi può accedere all'aliquota agevolata al 5% invece del 15%?</span>
+                        <svg class="faq-icon w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <div class="faq-answer mt-2.5 text-sm text-slate-600 leading-relaxed pr-6">
+                        L'aliquota start-up del <strong>5% per i primi 5 anni</strong> spetta a chi apre una nuova attività e non ha esercitato attività artistica, professionale o d'impresa nei 3 anni precedenti. Non deve essere una mera prosecuzione di un lavoro precedente, salvo pratica obbligatoria.
+                    </div>
+                </div>
+                <div class="py-4">
+                    <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 py-1 focus:outline-none">
+                        <span class="font-semibold text-sm sm:text-base text-navy-900">Cosa cambia tra 13 e 14 mensilità a parità di RAL?</span>
+                        <svg class="faq-icon w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <div class="faq-answer mt-2.5 text-sm text-slate-600 leading-relaxed pr-6">
+                        A parità di RAL, lo <strong>stipendio netto annuo è identico</strong>. La differenza sta nella distribuzione: con 14 mensilità riceverai uno stipendio mensile leggermente più basso rispetto a chi ha 13 mensilità, ma incasserai una mensilità aggiuntiva a giugno (la quattordicesima).
+                    </div>
+                </div>
+                <div class="py-4">
+                    <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 py-1 focus:outline-none">
+                        <span class="font-semibold text-sm sm:text-base text-navy-900">I contributi INPS si deducono prima di calcolare l'imposta sostitutiva?</span>
+                        <svg class="faq-icon w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <div class="faq-answer mt-2.5 text-sm text-slate-600 leading-relaxed pr-6">
+                        Sì. Nel Regime Forfettario i contributi previdenziali obbligatori pagati nell'anno (principio di cassa) sono l'unica voce deducibile dal reddito imponibile lordo prima di applicare l'imposta sostitutiva del 5% o 15%. Il calcolatore esegue una simulazione a regime considerando i contributi interamente dedotti.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEGNALA ERRORI / DISCREPANZE -->
+        <section class="mt-8 bg-white rounded-3xl border border-slate-200/80 shadow-soft p-6 sm:p-8">
+            <div class="max-w-2xl">
+                <div class="flex items-center gap-2.5 mb-1">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/60">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </span>
+                    <h2 class="text-lg sm:text-xl font-black text-navy-900">Segnala errori o discrepanze, sistemeremo quanto prima</h2>
+                </div>
+                <p class="text-sm text-slate-500 mt-1">
+                    Hai notato un'aliquota non aggiornata o un calcolo che non torna? Scrivici: verificheremo e sistemeremo quanto prima.
+                </p>
+
+                <form id="report-form" action="https://api.web3forms.com/submit" method="POST" class="mt-5 space-y-4">
+                    <!-- Sostituisci con la chiave che ricevi su web3forms.com con davand.info@gmail.com -->
+                    <input type="hidden" name="access_key" value="cf77bbed-f705-4d7e-9a7f-5e1e7eb47d72">
+                    <input type="hidden" name="subject" value="Segnalazione errore - CalcoloFiscaleFacile">
+                    <input type="hidden" name="from_name" value="CalcoloFiscaleFacile">
+                    <input type="checkbox" name="botcheck" class="hidden" style="display: none;">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="rep-email" class="block text-xs font-semibold text-slate-700 mb-1">La tua email (opzionale, per risponderti)</label>
+                            <input type="email" id="rep-email" name="email" placeholder="nome@esempio.it"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label for="rep-sezione" class="block text-xs font-semibold text-slate-700 mb-1">Sezione interessata</label>
+                            <select id="rep-sezione" name="sezione"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="Regime Forfettario (P.IVA)">Regime Forfettario (P.IVA)</option>
+                                <option value="Stipendio Netto (RAL)">Stipendio Netto (RAL)</option>
+                                <option value="Addizionali Regionali / Comunali">Addizionali Regionali / Comunali</option>
+                                <option value="Bug grafico / Altro">Bug grafico / Altro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="rep-msg" class="block text-xs font-semibold text-slate-700 mb-1">Descrivi il problema o la discrepanza *</label>
+                        <textarea id="rep-msg" name="message" rows="3" required
+                            placeholder="Es. Con RAL 32.000 € e Comune di... il risultato si discosta di..."
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="submit" id="rep-submit"
+                            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-colors">
+                            Invia segnalazione
+                        </button>
+                        <span id="rep-status" class="text-xs font-semibold"></span>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-white border-t border-slate-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-xs text-slate-500 max-w-2xl leading-relaxed">
+                <strong>Disclaimer:</strong> Simulazione indicativa a scopo informativo, non sostituisce il parere di un commercialista o consulente del lavoro. Normative e aliquote possono variare.
+            </div>
+            <div class="text-xs font-medium text-slate-400 shrink-0">
+                © <span id="footer-year"></span> CalcoloFiscaleFacile
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('footer-year').textContent = new Date().getFullYear();
+
+            const state = {
+                activeTab: 'forfettario',
+                fatturato: 35000,
+                atecoSelect: '78',
+                atecoCustom: 78,
+                aliquota: 5,
+                inpsType: 'separata',
+                riduzione35: false,
+                inpsCustomRate: 15,
+                ral: 30000,
+                mensilita: 13,
+                addizionaliRate: 2.2,
+                lastSummaryText: ''
+            };
+
+            const fmtEuro = (val) => new Intl.NumberFormat('it-IT', { style:'currency', currency:'EUR', maximumFractionDigits:0 }).format(Math.round(val));
+            const fmtPerc = (val) => new Intl.NumberFormat('it-IT', { minimumFractionDigits:1, maximumFractionDigits:1 }).format(val) + '%';
+
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const panelForf = document.getElementById('panel-forfettario');
+            const panelRal = document.getElementById('panel-ral');
+
+            const forfNum = document.getElementById('forf-fatturato-num');
+            const forfRange = document.getElementById('forf-fatturato-range');
+            const alert85k = document.getElementById('alert-85k');
+            const alert100k = document.getElementById('alert-100k');
+            const forfAteco = document.getElementById('forf-ateco');
+            const forfAtecoCustomWrap = document.getElementById('forf-ateco-custom-wrap');
+            const forfAtecoCustom = document.getElementById('forf-ateco-custom');
+            const aliquotaBtns = document.querySelectorAll('.aliquota-btn');
+            const forfInps = document.getElementById('forf-inps');
+            const forfRiduzioneWrap = document.getElementById('forf-riduzione-wrap');
+            const forfRiduzione35 = document.getElementById('forf-riduzione-35');
+            const forfInpsCustomWrap = document.getElementById('forf-inps-custom-wrap');
+            const forfInpsCustom = document.getElementById('forf-inps-custom');
+
+            const ralNum = document.getElementById('ral-num');
+            const ralRange = document.getElementById('ral-range');
+            const mensBtns = document.querySelectorAll('.mens-btn');
+            const addBtns = document.querySelectorAll('.add-btn');
+
+            const kpiMensileLabel = document.getElementById('kpi-mensile-label');
+            const kpiNettoMensile = document.getElementById('kpi-netto-mensile');
+            const kpiNettoAnnuo = document.getElementById('kpi-netto-annuo');
+            const kpiTasseTotali = document.getElementById('kpi-tasse-totali');
+            const kpiPressione = document.getElementById('kpi-pressione');
+            const pressioneBar = document.getElementById('pressione-bar');
+            const breakdownBody = document.getElementById('breakdown-body');
+            const legNetto = document.getElementById('leg-netto');
+            const legInps = document.getElementById('leg-inps');
+            const legImposte = document.getElementById('leg-imposte');
+            const chartCenterValue = document.getElementById('chart-center-value');
+
+            // Chart
+            const ctx = document.getElementById('taxChart').getContext('2d');
+            const taxChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Netto in tasca', 'Contributi INPS', 'Imposte'],
+                    datasets: [{
+                        data: [70, 20, 10],
+                        backgroundColor: ['#10b981', '#6366f1', '#f59e0b'],
+                        borderWidth: 0,
+                        hoverOffset: 8,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '70%',
+                    animation: { animateRotate: true, duration: 500 },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 10,
+                            cornerRadius: 10,
+                            titleFont: { size: 12, weight: 'bold' },
+                            bodyFont: { size: 12 },
+                            callbacks: {
+                                label: (context) => {
+                                    const val = context.raw || 0;
+                                    return ` ${context.label}: ${fmtEuro(val)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function calcolaForfettario() {
+                const fatturato = Math.max(0, Number(state.fatturato) || 0);
+
+                if (fatturato > 100000) {
+                    alert85k.classList.add('hidden');
+                    alert100k.classList.remove('hidden');
+                } else if (fatturato > 85000) {
+                    alert85k.classList.remove('hidden');
+                    alert100k.classList.add('hidden');
+                } else {
+                    alert85k.classList.add('hidden');
+                    alert100k.classList.add('hidden');
+                }
+
+                let coeff = 78;
+                if (state.atecoSelect === 'custom') {
+                    coeff = Math.min(100, Math.max(1, Number(state.atecoCustom) || 78));
+                } else {
+                    coeff = parseFloat(state.atecoSelect);
+                }
+
+                const redditoImponibileLordo = fatturato * (coeff / 100);
+
+                let inps = 0;
+                let inpsLabel = '';
+                if (state.inpsType === 'separata') {
+                    inps = redditoImponibileLordo * 0.2607;
+                    inpsLabel = 'Gestione Separata (26,07%)';
+                } else if (state.inpsType === 'artigiani') {
+                    const minimale = 4427;
+                    const eccedenza = Math.max(0, redditoImponibileLordo - 18415) * 0.24;
+                    inps = minimale + eccedenza;
+                    if (state.riduzione35) inps = inps * 0.65;
+                    inpsLabel = state.riduzione35 ? 'INPS Artigiani (-35%)' : 'INPS Artigiani';
+                } else if (state.inpsType === 'commercianti') {
+                    const minimale = 4515;
+                    const eccedenza = Math.max(0, redditoImponibileLordo - 18415) * 0.2448;
+                    inps = minimale + eccedenza;
+                    if (state.riduzione35) inps = inps * 0.65;
+                    inpsLabel = state.riduzione35 ? 'INPS Commercianti (-35%)' : 'INPS Commercianti';
+                } else {
+                    const customRate = Math.max(0, Number(state.inpsCustomRate) || 0);
+                    inps = redditoImponibileLordo * (customRate / 100);
+                    inpsLabel = `Cassa Personalizzata (${customRate}%)`;
+                }
+
+                if (fatturato === 0) inps = 0;
+
+                const baseImponibileImposta = Math.max(0, redditoImponibileLordo - inps);
+                const imposta = baseImponibileImposta * (state.aliquota / 100);
+                const tasseTotali = inps + imposta;
+                const nettoAnnuo = Math.max(0, fatturato - tasseTotali);
+                const nettoMensile = nettoAnnuo / 12;
+                const pressione = fatturato > 0 ? (tasseTotali / fatturato) * 100 : 0;
+
+                kpiMensileLabel.textContent = 'Netto Mensile (12 mesi)';
+                aggiornaUI({
+                    lordo: fatturato,
+                    nettoMensile,
+                    nettoAnnuo,
+                    tasseTotali,
+                    pressione,
+                    inps,
+                    imposte: imposta,
+                    rows: [
+                        { label: 'Fatturato Annuo Lordo', value: fmtEuro(fatturato), bold: true },
+                        { label: `Reddito Imponibile Lordo (${coeff}%)`, value: fmtEuro(redditoImponibileLordo) },
+                        { label: inpsLabel, value: `- ${fmtEuro(inps)}`, color: 'text-indigo-600' },
+                        { label: 'Base Imponibile Imposta', value: fmtEuro(baseImponibileImposta) },
+                        { label: `Imposta Sostitutiva (${state.aliquota}%)`, value: `- ${fmtEuro(imposta)}`, color: 'text-amber-600' },
+                        { label: 'Netto Annuo Stimato', value: fmtEuro(nettoAnnuo), bold: true, color: 'text-emerald-600' },
+                        { label: 'Netto Mensile (12 mesi)', value: fmtEuro(nettoMensile), bold: true, color: 'text-emerald-700' }
+                    ],
+                    summaryTitle: 'Simulazione Regime Forfettario (P.IVA)'
+                });
+            }
+
+            function calcolaRAL() {
+                const ral = Math.max(0, Number(state.ral) || 0);
+                const inps = ral * 0.0919;
+                const imponibileIrpef = Math.max(0, ral - inps);
+
+                let irpefLorda = 0;
+                if (imponibileIrpef <= 28000) {
+                    irpefLorda = imponibileIrpef * 0.23;
+                } else if (imponibileIrpef <= 50000) {
+                    irpefLorda = (28000 * 0.23) + ((imponibileIrpef - 28000) * 0.35);
+                } else {
+                    irpefLorda = (28000 * 0.23) + (22000 * 0.35) + ((imponibileIrpef - 50000) * 0.43);
+                }
+
+                let detrazione = 0;
+                if (imponibileIrpef <= 0) {
+                    detrazione = 0;
+                } else if (imponibileIrpef <= 15000) {
+                    detrazione = 1955;
+                } else if (imponibileIrpef <= 28000) {
+                    detrazione = 1910 + 1190 * ((28000 - imponibileIrpef) / 13000);
+                } else if (imponibileIrpef <= 50000) {
+                    detrazione = 1910 * ((50000 - imponibileIrpef) / 22000);
+                } else {
+                    detrazione = 0;
+                }
+
+                const irpefNetta = Math.max(0, irpefLorda - detrazione);
+                const addizionali = imponibileIrpef * (state.addizionaliRate / 100);
+                const imposteTotali = irpefNetta + addizionali;
+                const tasseTotali = inps + imposteTotali;
+                const nettoAnnuo = Math.max(0, ral - tasseTotali);
+                const nettoMensile = nettoAnnuo / state.mensilita;
+
+                const extraCount = state.mensilita - 12;
+                const lordoMensile = ral / state.mensilita;
+                const inpsMensile = lordoMensile * 0.0919;
+                const imponibileMensile = lordoMensile - inpsMensile;
+                let irpefExtra = 0;
+                if (imponibileIrpef <= 28000) irpefExtra = imponibileMensile * 0.23;
+                else if (imponibileIrpef <= 50000) irpefExtra = imponibileMensile * 0.35;
+                else irpefExtra = imponibileMensile * 0.43;
+                const nettoExtra = Math.max(0, lordoMensile - inpsMensile - irpefExtra);
+                const nettoOrdinario = extraCount > 0 ? (nettoAnnuo - (nettoExtra * extraCount)) / 12 : nettoAnnuo / 12;
+
+                const pressione = ral > 0 ? (tasseTotali / ral) * 100 : 0;
+
+                kpiMensileLabel.textContent = `Netto Mensile (${state.mensilita} mensilità)`;
+                aggiornaUI({
+                    lordo: ral,
+                    nettoMensile,
+                    nettoAnnuo,
+                    tasseTotali,
+                    pressione,
+                    inps,
+                    imposte: imposteTotali,
+                    rows: [
+                        { label: 'RAL Annua Lorda', value: fmtEuro(ral), bold: true },
+                        { label: 'Contributi INPS Dipendente (9,19%)', value: `- ${fmtEuro(inps)}`, color: 'text-indigo-600' },
+                        { label: 'Imponibile IRPEF', value: fmtEuro(imponibileIrpef) },
+                        { label: 'IRPEF Lorda (3 scaglioni)', value: fmtEuro(irpefLorda) },
+                        { label: 'Detrazione Lavoro Dipendente', value: `+ ${fmtEuro(detrazione)}`, color: 'text-emerald-600' },
+                        { label: 'IRPEF Netta', value: `- ${fmtEuro(irpefNetta)}`, color: 'text-amber-600' },
+                        { label: `Addizionali Reg. + Com. (${state.addizionaliRate}%)`, value: `- ${fmtEuro(addizionali)}`, color: 'text-amber-600' },
+                        { label: 'Netto Annuo Stimato', value: fmtEuro(nettoAnnuo), bold: true, color: 'text-emerald-600' },
+                        { label: 'Mensilità ordinaria (stima 12 mesi)', value: fmtEuro(nettoOrdinario), bold: true, color: 'text-emerald-700' },
+                        { label: state.mensilita === 14 ? '13ª e 14ª mensilità (stima cad.)' : '13ª mensilità (stima)', value: fmtEuro(nettoExtra), color: 'text-emerald-700' }
+                    ],
+                    summaryTitle: `Simulazione Stipendio Netto (${state.mensilita} mensilità)`
+                });
+            }
+
+            function aggiornaUI(data) {
+                kpiNettoMensile.textContent = fmtEuro(data.nettoMensile);
+                kpiNettoAnnuo.textContent = fmtEuro(data.nettoAnnuo);
+                kpiTasseTotali.textContent = fmtEuro(data.tasseTotali);
+                kpiPressione.textContent = fmtPerc(data.pressione);
+                pressioneBar.style.width = Math.min(100, data.pressione) + '%';
+                chartCenterValue.textContent = fmtEuro(data.nettoAnnuo);
+
+                const tot = data.lordo > 0 ? data.lordo : 1;
+                const pNetto = Math.max(0, (data.nettoAnnuo / tot) * 100);
+                const pInps = Math.max(0, (data.inps / tot) * 100);
+                const pImposte = Math.max(0, (data.imposte / tot) * 100);
+
+                legNetto.textContent = fmtPerc(pNetto);
+                legInps.textContent = fmtPerc(pInps);
+                legImposte.textContent = fmtPerc(pImposte);
+
+                taxChart.data.datasets[0].data = [data.nettoAnnuo, data.inps, data.imposte];
+                taxChart.update('none');
+
+                breakdownBody.innerHTML = data.rows.map(row => `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-2.5 pr-3 ${row.bold ? 'font-bold text-navy-900' : 'text-slate-600'}">${row.label}</td>
+                        <td class="py-2.5 text-right whitespace-nowrap ${row.bold ? 'font-bold' : 'font-semibold'} ${row.color || 'text-navy-900'}">${row.value}</td>
+                    </tr>
+                `).join('');
+
+                state.lastSummaryText = `${data.summaryTitle} - CalcoloFiscaleFacile\n` +
+                    `----------------------------------------\n` +
+                    data.rows.map(r => `${r.label}: ${r.value}`).join('\n') +
+                    `\nPressione Fiscale Reale: ${fmtPerc(data.pressione)}`;
+            }
+
+            function ricalcola() {
+                if (state.activeTab === 'forfettario') calcolaForfettario();
+                else calcolaRAL();
+            }
+
+            function switchTab(tab) {
+                state.activeTab = tab;
+                tabBtns.forEach(btn => {
+                    const isActive = btn.id === `tab-btn-${tab}`;
+                    btn.classList.toggle('tab-active', isActive);
+                    btn.classList.toggle('tab-inactive', !isActive);
+                    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                });
+                if (tab === 'forfettario') {
+                    panelForf.classList.remove('hidden');
+                    panelRal.classList.add('hidden');
+                } else {
+                    panelRal.classList.remove('hidden');
+                    panelForf.classList.add('hidden');
+                }
+                ricalcola();
+            }
+
+            document.getElementById('tab-btn-forfettario').addEventListener('click', () => switchTab('forfettario'));
+            document.getElementById('tab-btn-ral').addEventListener('click', () => switchTab('ral'));
+
+            // Forfettario listeners
+            forfNum.addEventListener('input', (e) => {
+                state.fatturato = e.target.value;
+                forfRange.value = Math.min(105000, Math.max(5000, Number(e.target.value) || 5000));
+                ricalcola();
+            });
+            forfRange.addEventListener('input', (e) => {
+                state.fatturato = e.target.value;
+                forfNum.value = e.target.value;
+                ricalcola();
+            });
+            forfAteco.addEventListener('change', (e) => {
+                state.atecoSelect = e.target.value;
+                forfAtecoCustomWrap.classList.toggle('hidden', e.target.value !== 'custom');
+                ricalcola();
+            });
+            forfAtecoCustom.addEventListener('input', (e) => {
+                state.atecoCustom = e.target.value;
+                ricalcola();
+            });
+            aliquotaBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.aliquota = Number(btn.dataset.aliquota);
+                    aliquotaBtns.forEach(b => {
+                        const active = Number(b.dataset.aliquota) === state.aliquota;
+                        b.className = `aliquota-btn px-3 py-2.5 rounded-xl border text-left transition-all ${
+                            active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`;
+                    });
+                    ricalcola();
+                });
+            });
+            forfInps.addEventListener('change', (e) => {
+                state.inpsType = e.target.value;
+                forfRiduzioneWrap.classList.toggle('hidden', !(state.inpsType === 'artigiani' || state.inpsType === 'commercianti'));
+                forfInpsCustomWrap.classList.toggle('hidden', state.inpsType !== 'custom');
+                ricalcola();
+            });
+            forfRiduzione35.addEventListener('change', (e) => {
+                state.riduzione35 = e.target.checked;
+                ricalcola();
+            });
+            forfInpsCustom.addEventListener('input', (e) => {
+                state.inpsCustomRate = e.target.value;
+                ricalcola();
+            });
+
+            // RAL listeners
+            ralNum.addEventListener('input', (e) => {
+                state.ral = e.target.value;
+                ralRange.value = Math.min(100000, Math.max(12000, Number(e.target.value) || 12000));
+                ricalcola();
+            });
+            ralRange.addEventListener('input', (e) => {
+                state.ral = e.target.value;
+                ralNum.value = e.target.value;
+                ricalcola();
+            });
+            mensBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.mensilita = Number(btn.dataset.mens);
+                    mensBtns.forEach(b => {
+                        const active = Number(b.dataset.mens) === state.mensilita;
+                        b.className = `mens-btn px-3 py-2.5 rounded-xl border text-center transition-all ${
+                            active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`;
+                    });
+                    ricalcola();
+                });
+            });
+            addBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.addizionaliRate = parseFloat(btn.dataset.add);
+                    addBtns.forEach(b => {
+                        const active = parseFloat(b.dataset.add) === state.addizionaliRate;
+                        b.className = `add-btn px-2 py-2.5 rounded-xl border text-center transition-all ${
+                            active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        }`;
+                    });
+                    ricalcola();
+                });
+            });
+
+            // Reset
+            document.getElementById('reset-forf').addEventListener('click', () => {
+                state.fatturato = 35000;
+                state.atecoSelect = '78';
+                state.atecoCustom = 78;
+                state.aliquota = 5;
+                state.inpsType = 'separata';
+                state.riduzione35 = false;
+                state.inpsCustomRate = 15;
+                forfNum.value = 35000;
+                forfRange.value = 35000;
+                forfAteco.value = '78';
+                forfAtecoCustomWrap.classList.add('hidden');
+                forfInps.value = 'separata';
+                forfRiduzioneWrap.classList.add('hidden');
+                forfInpsCustomWrap.classList.add('hidden');
+                forfRiduzione35.checked = false;
+                aliquotaBtns.forEach(b => {
+                    const active = Number(b.dataset.aliquota) === 5;
+                    b.className = `aliquota-btn px-3 py-2.5 rounded-xl border text-left transition-all ${
+                        active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`;
+                });
+                ricalcola();
+            });
+            document.getElementById('reset-ral').addEventListener('click', () => {
+                state.ral = 30000;
+                state.mensilita = 13;
+                state.addizionaliRate = 2.2;
+                ralNum.value = 30000;
+                ralRange.value = 30000;
+                mensBtns.forEach(b => {
+                    const active = Number(b.dataset.mens) === 13;
+                    b.className = `mens-btn px-3 py-2.5 rounded-xl border text-center transition-all ${
+                        active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`;
+                });
+                addBtns.forEach(b => {
+                    const active = parseFloat(b.dataset.add) === 2.2;
+                    b.className = `add-btn px-2 py-2.5 rounded-xl border text-center transition-all ${
+                        active ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
+                               : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`;
+                });
+                ricalcola();
+            });
+
+            // Copia
+            const btnCopia = document.getElementById('btn-copia');
+            const btnCopiaText = document.getElementById('btn-copia-text');
+            btnCopia.addEventListener('click', () => {
+                try {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = state.lastSummaryText;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    btnCopiaText.textContent = 'Copiato!';
+                    btnCopia.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                    setTimeout(() => {
+                        btnCopiaText.textContent = 'Copia Riepilogo';
+                        btnCopia.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+                    }, 2000);
+                } catch (err) {
+                    btnCopiaText.textContent = 'Errore copia';
+                }
+            });
+
+            // FAQ
+            document.querySelectorAll('.faq-toggle').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const answer = btn.nextElementSibling;
+                    const icon = btn.querySelector('.faq-icon');
+                    const isOpen = answer.classList.contains('open');
+                    answer.classList.toggle('open', !isOpen);
+                    icon.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+                });
+            });
+
+            // Invio form segnalazione errori (Web3Forms)
+            const reportForm = document.getElementById('report-form');
+            const repSubmit = document.getElementById('rep-submit');
+            const repStatus = document.getElementById('rep-status');
+
+            if (reportForm) {
+                reportForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    repSubmit.disabled = true;
+                    repSubmit.textContent = 'Invio in corso...';
+                    repStatus.textContent = '';
+                    repStatus.className = 'text-xs font-semibold';
+
+                    try {
+                        const formData = new FormData(reportForm);
+                        const res = await fetch('https://api.web3forms.com/submit', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        const data = await res.json();
+
+                        if (data.success) {
+                            repStatus.textContent = 'Grazie! Segnalazione inviata correttamente.';
+                            repStatus.classList.add('text-emerald-600');
+                            reportForm.reset();
+                        } else {
+                            repStatus.textContent = 'Errore nell\'invio. Riprova più tardi.';
+                            repStatus.classList.add('text-rose-600');
+                        }
+                    } catch (err) {
+                        repStatus.textContent = 'Errore di connessione. Riprova più tardi.';
+                        repStatus.classList.add('text-rose-600');
+                    } finally {
+                        repSubmit.disabled = false;
+                        repSubmit.textContent = 'Invia segnalazione';
+                    }
+                });
+            }
+
+            ricalcola();
+        });
+    </script>
+</body>
+</html>
